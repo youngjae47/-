@@ -4,4 +4,6 @@
     <color name="text">#24221F</color>
     <color name="muted">#77726B</color>
     <color name="accent">#2F6B5A</color>
+    <color name="sun">#D23C3C</color>
+    <color name="sat">#3466C2</color>
 </resources>

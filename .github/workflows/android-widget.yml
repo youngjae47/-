@@ -33,8 +33,15 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      # 라이브러리 저장소가 잠깐 "요청이 너무 많다(429)"를 돌려줄 때가 있어 3번까지 다시 시도한다
       - name: 시험 + APK 빌드
-        run: gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace
+        run: |
+          for i in 1 2 3; do
+            gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace && exit 0
+            echo "빌드 실패 ($i/3). 잠시 뒤 다시 시도합니다."
+            sleep $((i * 60))
+          done
+          exit 1
 
       - name: APK 이름 정리
         run: cp app/build/outputs/apk/release/app-release.apk family-schedule-widget.apk

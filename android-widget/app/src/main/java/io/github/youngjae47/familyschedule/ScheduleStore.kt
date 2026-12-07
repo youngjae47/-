@@ -29,6 +29,12 @@ class ScheduleStore(context: Context) {
     val lastUpdated: Long get() = prefs.getLong(KEY_UPDATED, 0L)
     val lastError: String? get() = prefs.getString(KEY_ERROR, null)
 
+    /** 위젯마다 보고 있는 달 (이번 달에서 몇 달 떨어졌는지) */
+    fun monthOffset(widgetId: Int): Int = prefs.getInt("month_$widgetId", 0)
+    fun setMonthOffset(widgetId: Int, offset: Int) {
+        prefs.edit().putInt("month_$widgetId", offset.coerceIn(-24, 24)).apply()
+    }
+
     fun cachedEvents(): List<Event> = try {
         val arr = JSONArray(prefs.getString(KEY_EVENTS, "[]"))
         (0 until arr.length()).map { fromJson(arr.getJSONObject(it)) }
