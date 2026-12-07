@@ -62,8 +62,8 @@ class ScheduleWidget : AppWidgetProvider() {
         private const val ROW_DP = 26
         private const val CHROME_DP = 56 // 머리줄 + 아래줄 + 여백
         private const val WEEK_DP = 27 // 달력 한 주
-        private const val WEEKDAYS_DP = 21 // 요일 머리 + 구분선
-        private const val FULL_CHROME_DP = 80 // 큰 달력: 머리줄 + 요일 + 아래 업데이트 시각 + 여백
+        private const val WEEKDAYS_DP = 37 // 색인 줄 + 요일 머리 + 구분선
+        private const val FULL_CHROME_DP = 98 // 큰 달력: 머리줄 + 색인 줄 + 요일 + 아래 업데이트 시각 + 여백
         private const val FULL_MIN_CELL_DP = 44 // 날짜 칸이 이만큼 높으면 앱처럼 일정 이름을 넣는다
         private const val PILL_DP = 15
 
@@ -142,7 +142,7 @@ class ScheduleWidget : AppWidgetProvider() {
                 views.setViewVisibility(R.id.calendarDivider, if (rows > 0) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prev, View.VISIBLE)
                 views.setViewVisibility(R.id.next, View.VISIBLE)
-                views.setTextViewText(R.id.today, monthLabel(month, today))
+                views.setTextViewText(R.id.today, monthLabel(month))
                 views.setViewVisibility(R.id.legend, View.VISIBLE)
                 views.setOnClickPendingIntent(R.id.prev, monthIntent(context, id, -1))
                 views.setOnClickPendingIntent(R.id.next, monthIntent(context, id, +1))
@@ -175,9 +175,8 @@ class ScheduleWidget : AppWidgetProvider() {
             return views
         }
 
-        /** "12월" (올해가 아니면 "2027년 1월") */
-        private fun monthLabel(month: LocalDate, today: LocalDate): String =
-            if (month.year == today.year) "${month.monthValue}월" else "${month.year}년 ${month.monthValue}월"
+        /** "2026년 12월" */
+        private fun monthLabel(month: LocalDate): String = "${month.year}년 ${month.monthValue}월"
 
         private fun statusText(store: ScheduleStore, refreshing: Boolean, short: Boolean = false): String {
             val time = if (store.lastUpdated > 0) SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(store.lastUpdated)) else ""
@@ -196,7 +195,7 @@ class ScheduleWidget : AppWidgetProvider() {
             today: LocalDate, events: List<Event>, cellDp: Int, refreshing: Boolean,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_full)
-            views.setTextViewText(R.id.today, monthLabel(month, today))
+            views.setTextViewText(R.id.today, monthLabel(month))
             views.setTextViewText(R.id.status, statusText(store, refreshing))
             views.setOnClickPendingIntent(R.id.root, openWeb(context))
             views.setOnClickPendingIntent(R.id.refresh, refreshIntent(context))

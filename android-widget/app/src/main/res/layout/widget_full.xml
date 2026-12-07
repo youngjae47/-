@@ -48,15 +48,11 @@
             android:textColor="@color/accent"
             android:textSize="22sp" />
 
-        <LinearLayout
+        <!-- 빈 자리 (↻를 오른쪽 끝으로) -->
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-            <include
-                android:id="@+id/legend"
-                layout="@layout/widget_legend" />
-        </LinearLayout>
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/refresh"
@@ -68,6 +64,15 @@
             android:textColor="@color/accent"
             android:textSize="19sp" />
     </LinearLayout>
+
+    <!-- 색인: 달 이름 바로 아래 -->
+    <include
+        android:id="@+id/legend"
+        layout="@layout/widget_legend"
+        android:layout_width="wrap_content"
+        android:layout_height="16dp"
+        android:layout_marginStart="30dp"
+        android:layout_marginBottom="2dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
