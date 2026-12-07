@@ -68,3 +68,7 @@ fun membersOn(events: List<Event>, date: LocalDate): List<Member> {
     val ids = events.filter { occursOn(it, date) }.map { it.member }.toSet()
     return MEMBERS.filter { it.id in ids }
 }
+
+/** 그날 보여줄 일정 (웹앱 달력 칸과 같은 순서: 시간 → 제목) */
+fun eventsOnDay(events: List<Event>, date: LocalDate): List<Event> =
+    events.filter { occursOn(it, date) }.sortedWith(compareBy<Event>({ it.time }, { it.title }))

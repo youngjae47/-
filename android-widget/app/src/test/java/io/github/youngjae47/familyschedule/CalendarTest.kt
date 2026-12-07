@@ -44,4 +44,13 @@ class CalendarTest {
         assertEquals("대체공휴일(설날)", holidayOf(LocalDate.parse("2027-02-09")))
         assertNull(holidayOf(LocalDate.parse("2026-12-24")))
     }
+
+    @Test fun 날짜_칸_일정_순서() {
+        val events = listOf(
+            Event("a", "저녁 외식", "family", "2026-12-08", time = "18:00"),
+            Event("b", "엄마 병원", "mom", "2026-12-08"),
+            Event("c", "수현 피아노", "suhyun", "2026-12-01", time = "16:00", repeat = "weekly", repeatDays = listOf(2)),
+        )
+        assertEquals(listOf("엄마 병원", "수현 피아노", "저녁 외식"), eventsOnDay(events, LocalDate.parse("2026-12-08")).map { it.title })
+    }
 }
