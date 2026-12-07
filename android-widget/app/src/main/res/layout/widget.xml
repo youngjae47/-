@@ -36,6 +36,11 @@
             android:textColor="@color/muted"
             android:textSize="12sp" />
 
+        <include
+            android:id="@+id/legend"
+            layout="@layout/widget_legend"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/prev"
             android:layout_width="30dp"

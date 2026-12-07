@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 색인: ● 가족 ● 아빠 ● 엄마 ● 수현 (웹앱과 같은 색) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ImageView style="@style/LegendDot" android:tint="#2E9E6A" />
+    <TextView style="@style/LegendLabel" android:text="가족" />
+    <ImageView style="@style/LegendDot" android:tint="#3B74D6" />
+    <TextView style="@style/LegendLabel" android:text="아빠" />
+    <ImageView style="@style/LegendDot" android:tint="#D6457A" />
+    <TextView style="@style/LegendLabel" android:text="엄마" />
+    <ImageView style="@style/LegendDot" android:tint="#E08A1E" />
+    <TextView style="@style/LegendLabel" android:text="수현" />
+</LinearLayout>
