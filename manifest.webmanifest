@@ -1,7 +1,7 @@
 {
   "name": "우리 가족 스케쥴",
   "short_name": "가족 스케쥴",
-  "description": "가족 모두가 함께 보고 고치는 일정 달력과 목표 보드",
+  "description": "가족 모두가 함께 보고 고치는 일정 달력",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

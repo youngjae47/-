@@ -1,20 +1,13 @@
-// 저장소 (일정 · 목표)
+// 저장소 (일정)
 // - Firebase 설정(js/firebase-config.js)과 가족 코드가 있으면: Firestore에 저장하고 가족 모두와 실시간 공유
 // - 없으면: 이 브라우저(localStorage)에만 저장
-// app.js는 Store.start / save / remove / saveGoal / removeGoal 만 사용한다.
+// app.js는 Store.start / save / remove 만 사용한다.
 
 const MEMBERS = [
   { id: "family", name: "가족" },
   { id: "dad", name: "아빠" },
   { id: "mom", name: "엄마" },
   { id: "suhyun", name: "수현" },
-];
-
-// 목표 대분류
-const GOAL_CATEGORIES = [
-  { id: "health", name: "건강", icon: "💪" },
-  { id: "family", name: "가족 관계", icon: "👨‍👩‍👧" },
-  { id: "self", name: "자아실현", icon: "🌱" },
 ];
 
 const Store = (function () {
@@ -44,30 +37,13 @@ const Store = (function () {
     };
   }
 
-  function cleanGoal(g) {
-    const progress = Math.round(Number(g.progress) || 0);
-    const cleaned = {
-      title: String(g.title || "").slice(0, 40),
-      member: g.member,
-      category: g.category,
-      start: g.start,
-      end: g.end,
-      progress: Math.min(100, Math.max(0, progress)),
-      memo: String(g.memo || "").slice(0, 200),
-    };
-    // 간트차트에서 끌어서 정한 순서 (없으면 시작 날짜 순)
-    if (Number.isInteger(g.order) && g.order >= 0) cleaned.order = g.order;
-    return cleaned;
-  }
-
-  // 일정과 목표를 같은 방식으로 다룬다
+  // 저장하는 종류 (지금은 일정만. 종류를 늘리면 여기에 더한다)
   const KINDS = {
     events: { localKey: "familySchedule.events.v1", clean: cleanEvent, label: "일정" },
-    goals: { localKey: "familySchedule.goals.v1", clean: cleanGoal, label: "목표" },
   };
-  const data = { events: [], goals: [] };
-  const listeners = { events: () => {}, goals: () => {} };
-  const cols = { events: null, goals: null };
+  const data = { events: [] };
+  const listeners = { events: () => {} };
+  const cols = { events: null };
   const unsubscribes = [];
 
   let onStatus = () => {};
@@ -227,7 +203,6 @@ const Store = (function () {
   // ---------- 바깥에서 쓰는 기능 ----------
   function start(handlers) {
     listeners.events = handlers.onEvents || listeners.events;
-    listeners.goals = handlers.onGoals || listeners.goals;
     onStatus = handlers.onStatus || onStatus;
 
     if (!FIREBASE_CONFIG) {
@@ -269,13 +244,13 @@ const Store = (function () {
     return `${location.origin}${location.pathname}#family=${code}`;
   }
 
-  /** 공유 전에 이 기기에만 저장해 둔 일정 · 목표 수 */
+  /** 공유 전에 이 기기에만 저장해 둔 일정 수 */
   function localOnlyCount() {
     if (!cols.events) return 0;
     return Object.keys(KINDS).reduce((n, kind) => n + readLocal(kind).length, 0);
   }
 
-  /** 이 기기에만 있던 일정 · 목표를 가족 달력으로 옮기고 기기에서는 지운다 */
+  /** 이 기기에만 있던 일정을 가족 달력으로 옮기고 기기에서는 지운다 */
   function moveLocalToShared() {
     if (!cols.events) return 0;
     const batch = db.batch();
@@ -299,8 +274,6 @@ const Store = (function () {
     start,
     save: (event) => saveItem("events", event),
     remove: (id) => removeItem("events", id),
-    saveGoal: (goal) => saveItem("goals", goal),
-    removeGoal: (id) => removeItem("goals", id),
     createFamily,
     joinFamily,
     inviteLink,

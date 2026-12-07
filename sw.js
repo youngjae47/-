@@ -3,7 +3,7 @@
 // - 일정 · 목표 데이터(Firestore)는 건드리지 않는다. 데이터의 오프라인 처리는 Firestore가 맡는다.
 // 화면 파일 목록을 바꾸면 CACHE 이름의 숫자를 올린다.
 
-const CACHE = "family-schedule-v1";
+const CACHE = "family-schedule-v2";
 const APP_FILES = [
   "./",
   "index.html",
@@ -13,8 +13,6 @@ const APP_FILES = [
   "js/recurrence.js",
   "js/firebase-config.js",
   "js/store.js",
-  "js/goals.js",
-  "js/celebrate.js",
   "js/app.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
