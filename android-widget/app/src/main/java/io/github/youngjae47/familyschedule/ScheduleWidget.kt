@@ -33,16 +33,36 @@ class ScheduleWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
-            renderAll(context, refreshing = true)
-            refreshInBackground(context, goAsync())
+        when (intent.action) {
+            ACTION_REFRESH -> {
+                renderAll(context, refreshing = true)
+                refreshInBackground(context, goAsync())
+            }
+            ACTION_MONTH -> {
+                // 달력 ‹ › : 달 옮기기, 달 이름 누르기: 이번 달로
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+                val store = ScheduleStore(context)
+                val delta = intent.getIntExtra(EXTRA_DELTA, 0)
+                store.setMonthOffset(id, if (delta == 0) 0 else store.monthOffset(id) + delta)
+                render(context, AppWidgetManager.getInstance(context), intArrayOf(id))
+            }
         }
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val store = ScheduleStore(context)
+        ids.forEach { store.setMonthOffset(it, 0) }
     }
 
     companion object {
         const val ACTION_REFRESH = "io.github.youngjae47.familyschedule.REFRESH"
+        const val ACTION_MONTH = "io.github.youngjae47.familyschedule.MONTH"
+        private const val EXTRA_DELTA = "delta"
         private const val ROW_DP = 26
         private const val CHROME_DP = 56 // 머리줄 + 아래줄 + 여백
+        private const val WEEK_DP = 27 // 달력 한 주
+        private const val WEEKDAYS_DP = 21 // 요일 머리 + 구분선
 
         private fun refreshInBackground(context: Context, pending: PendingResult?) {
             val app = context.applicationContext
@@ -66,19 +86,21 @@ class ScheduleWidget : AppWidgetProvider() {
         private fun render(context: Context, manager: AppWidgetManager, ids: IntArray, refreshing: Boolean = false) {
             val store = ScheduleStore(context)
             for (id in ids) {
-                manager.updateAppWidget(id, build(context, store, manager.getAppWidgetOptions(id), refreshing))
+                manager.updateAppWidget(id, build(context, store, id, manager.getAppWidgetOptions(id), refreshing))
             }
         }
 
-        private fun build(context: Context, store: ScheduleStore, options: Bundle?, refreshing: Boolean): RemoteViews {
+        private fun build(context: Context, store: ScheduleStore, id: Int, options: Bundle?, refreshing: Boolean): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget)
             val today = LocalDate.now()
             views.setTextViewText(R.id.today, shortDate(today))
             views.removeAllViews(R.id.list)
+            views.removeAllViews(R.id.weeks)
             views.setOnClickPendingIntent(R.id.refresh, refreshIntent(context))
 
             val code = store.familyCode
             if (code == null) {
+                views.setViewVisibility(R.id.calendar, View.GONE)
                 showMessage(views, "앱을 열어 가족 초대 링크를 붙여넣어 주세요.")
                 views.setTextViewText(R.id.more, "")
                 views.setTextViewText(R.id.status, "")
@@ -87,17 +109,56 @@ class ScheduleWidget : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(R.id.root, openWeb(context))
 
-            val items = upcoming(store.cachedEvents(), today, 7)
-            val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-            val rows = if (heightDp > 0) ((heightDp - CHROME_DP) / ROW_DP).coerceIn(1, 12) else 4
+            val events = store.cachedEvents()
+            val items = upcoming(events, today, 7)
 
-            if (items.isEmpty()) {
+            // 위젯 크기에 따라: 크면 달력 + 목록, 중간이면 달력만, 작으면 목록만
+            val month = today.withDayOfMonth(1).plusMonths(store.monthOffset(id).toLong())
+            val grid = monthGrid(month.year, month.monthValue)
+            val calendarDp = WEEKDAYS_DP + (grid.size / 7) * WEEK_DP
+            val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+            val showCalendar = heightDp >= CHROME_DP + calendarDp
+            val listDp = heightDp - CHROME_DP - (if (showCalendar) calendarDp else 0)
+            val rows = when {
+                heightDp <= 0 -> 4
+                showCalendar -> (listDp / ROW_DP).coerceIn(0, 12)
+                else -> (listDp / ROW_DP).coerceIn(1, 12)
+            }
+
+            if (showCalendar) {
+                views.setViewVisibility(R.id.calendar, View.VISIBLE)
+                views.setViewVisibility(R.id.title, View.GONE) // 달 이름 · ‹ › 자리를 위해
+                views.setTextColor(R.id.today, 0xFF24221F.toInt())
+                views.setTextViewTextSize(R.id.today, android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+                views.setViewVisibility(R.id.calendarDivider, if (rows > 0) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.prev, View.VISIBLE)
+                views.setViewVisibility(R.id.next, View.VISIBLE)
+                views.setTextViewText(R.id.today, "${month.year}년 ${month.monthValue}월")
+                views.setOnClickPendingIntent(R.id.prev, monthIntent(context, id, -1))
+                views.setOnClickPendingIntent(R.id.next, monthIntent(context, id, +1))
+                views.setOnClickPendingIntent(R.id.today, monthIntent(context, id, 0))
+                grid.chunked(7).forEach { week ->
+                    val w = RemoteViews(context.packageName, R.layout.widget_week)
+                    week.forEach { date -> w.addView(R.id.week, dayCell(context, date, month.monthValue, today, events)) }
+                    views.addView(R.id.weeks, w)
+                }
+            } else {
+                views.setViewVisibility(R.id.calendar, View.GONE)
+                views.setViewVisibility(R.id.title, View.VISIBLE)
+                views.setViewVisibility(R.id.prev, View.GONE)
+                views.setViewVisibility(R.id.next, View.GONE)
+            }
+
+            views.setViewVisibility(R.id.list, if (rows > 0) View.VISIBLE else View.GONE)
+            if (rows == 0) {
+                views.setViewVisibility(R.id.message, View.GONE)
+            } else if (items.isEmpty()) {
                 showMessage(views, if (store.lastUpdated == 0L) "일정을 받아오는 중이에요…" else "다가오는 7일 동안 일정이 없어요. 🙌")
             } else {
                 views.setViewVisibility(R.id.message, View.GONE)
                 items.take(rows).forEach { views.addView(R.id.list, row(context, it)) }
             }
-            views.setTextViewText(R.id.more, if (items.size > rows) "+${items.size - rows}개 더" else "")
+            views.setTextViewText(R.id.more, if (rows > 0 && items.size > rows) "+${items.size - rows}개 더" else "")
 
             val time = if (store.lastUpdated > 0) SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(store.lastUpdated)) else ""
             views.setTextViewText(
@@ -115,6 +176,31 @@ class ScheduleWidget : AppWidgetProvider() {
         private fun showMessage(views: RemoteViews, text: String) {
             views.setViewVisibility(R.id.message, View.VISIBLE)
             views.setTextViewText(R.id.message, text)
+        }
+
+        private val DOT_IDS = intArrayOf(R.id.d1, R.id.d2, R.id.d3, R.id.d4)
+
+        /** 달력 날짜 칸: 숫자(오늘은 초록 동그라미, 일요일 · 공휴일 빨강, 토요일 파랑) + 일정 있는 사람 색 점 */
+        private fun dayCell(context: Context, date: LocalDate, month: Int, today: LocalDate, events: List<Event>): RemoteViews {
+            val c = RemoteViews(context.packageName, R.layout.widget_day)
+            val inMonth = date.monthValue == month
+            val isToday = date == today
+            c.setTextViewText(R.id.day, date.dayOfMonth.toString())
+            val color = when {
+                isToday -> 0xFFFFFFFF.toInt()
+                date.jsDow() == 0 || holidayOf(date) != null -> 0xFFD23C3C.toInt()
+                date.jsDow() == 6 -> 0xFF3466C2.toInt()
+                else -> 0xFF24221F.toInt()
+            }
+            c.setTextColor(R.id.day, if (inMonth || isToday) color else (color and 0x00FFFFFF) or 0x55000000)
+            if (isToday) c.setInt(R.id.day, "setBackgroundResource", R.drawable.today_bg)
+            if (inMonth) {
+                membersOn(events, date).take(DOT_IDS.size).forEachIndexed { i, m ->
+                    c.setViewVisibility(DOT_IDS[i], View.VISIBLE)
+                    c.setInt(DOT_IDS[i], "setColorFilter", m.color)
+                }
+            }
+            return c
         }
 
         private fun row(context: Context, item: UpcomingItem): RemoteViews {
@@ -140,6 +226,15 @@ class ScheduleWidget : AppWidgetProvider() {
         private fun refreshIntent(context: Context): PendingIntent {
             val intent = Intent(context, ScheduleWidget::class.java).setAction(ACTION_REFRESH)
             return PendingIntent.getBroadcast(context, 1, intent, FLAGS)
+        }
+
+        private fun monthIntent(context: Context, id: Int, delta: Int): PendingIntent {
+            val intent = Intent(context, ScheduleWidget::class.java)
+                .setAction(ACTION_MONTH)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(EXTRA_DELTA, delta)
+            // 위젯 · 버튼마다 다른 번호를 써야 PendingIntent가 섞이지 않는다
+            return PendingIntent.getBroadcast(context, 100 + id * 3 + (delta + 1), intent, FLAGS)
         }
 
         private fun openWeb(context: Context): PendingIntent {

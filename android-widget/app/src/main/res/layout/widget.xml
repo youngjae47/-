@@ -18,8 +18,10 @@
         android:orientation="horizontal">
 
         <TextView
+            android:id="@+id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             android:text="우리 가족 일정"
             android:textColor="@color/text"
             android:textSize="15sp"
@@ -29,11 +31,32 @@
             android:id="@+id/today"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:maxLines="1"
             android:textColor="@color/muted"
             android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/prev"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:contentDescription="지난달"
+            android:gravity="center"
+            android:text="‹"
+            android:textColor="@color/accent"
+            android:textSize="20sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/next"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:contentDescription="다음 달"
+            android:gravity="center"
+            android:text="›"
+            android:textColor="@color/accent"
+            android:textSize="20sp"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/refresh"
@@ -44,6 +67,44 @@
             android:text="↻"
             android:textColor="@color/accent"
             android:textSize="19sp" />
+    </LinearLayout>
+
+    <!-- 월 달력 (위젯이 클 때만 보임) -->
+    <LinearLayout
+        android:id="@+id/calendar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="16dp"
+            android:orientation="horizontal">
+            <TextView style="@style/WeekdayLabel" android:text="일" android:textColor="@color/sun" />
+            <TextView style="@style/WeekdayLabel" android:text="월" />
+            <TextView style="@style/WeekdayLabel" android:text="화" />
+            <TextView style="@style/WeekdayLabel" android:text="수" />
+            <TextView style="@style/WeekdayLabel" android:text="목" />
+            <TextView style="@style/WeekdayLabel" android:text="금" />
+            <TextView style="@style/WeekdayLabel" android:text="토" android:textColor="@color/sat" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/weeks"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <!-- 위젯에는 View를 쓸 수 없어 ImageView로 구분선을 그린다 -->
+        <ImageView
+            android:id="@+id/calendarDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="4dp"
+            android:background="#E4E0D9"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <TextView
