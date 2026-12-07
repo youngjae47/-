@@ -63,6 +63,9 @@ class ScheduleWidget : AppWidgetProvider() {
         private const val CHROME_DP = 56 // 머리줄 + 아래줄 + 여백
         private const val WEEK_DP = 27 // 달력 한 주
         private const val WEEKDAYS_DP = 21 // 요일 머리 + 구분선
+        private const val FULL_CHROME_DP = 66 // 큰 달력: 머리줄 + 요일 + 여백
+        private const val FULL_MIN_CELL_DP = 44 // 날짜 칸이 이만큼 높으면 앱처럼 일정 이름을 넣는다
+        private const val PILL_DP = 15
 
         private fun refreshInBackground(context: Context, pending: PendingResult?) {
             val app = context.applicationContext
@@ -117,6 +120,12 @@ class ScheduleWidget : AppWidgetProvider() {
             val grid = monthGrid(month.year, month.monthValue)
             val calendarDp = WEEKDAYS_DP + (grid.size / 7) * WEEK_DP
             val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+
+            // 아주 크면 앱 달력과 같은 모양 (날짜 칸마다 일정 이름)
+            val fullCellDp = if (heightDp > 0) (heightDp - FULL_CHROME_DP) / (grid.size / 7) else 0
+            if (fullCellDp >= FULL_MIN_CELL_DP) {
+                return buildFull(context, store, id, month, grid, today, events, fullCellDp, refreshing)
+            }
             val showCalendar = heightDp >= CHROME_DP + calendarDp
             val listDp = heightDp - CHROME_DP - (if (showCalendar) calendarDp else 0)
             val rows = when {
@@ -160,17 +169,104 @@ class ScheduleWidget : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.more, if (rows > 0 && items.size > rows) "+${items.size - rows}개 더" else "")
 
-            val time = if (store.lastUpdated > 0) SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(store.lastUpdated)) else ""
-            views.setTextViewText(
-                R.id.status,
-                when {
-                    refreshing -> "새로 받는 중…"
-                    store.lastError != null && time.isNotEmpty() -> "⚠ 연결 문제 · $time 기준"
-                    store.lastError != null -> "⚠ ${store.lastError}"
-                    else -> "$time 업데이트"
-                }
-            )
+            views.setTextViewText(R.id.status, statusText(store, refreshing))
             return views
+        }
+
+        private fun statusText(store: ScheduleStore, refreshing: Boolean, short: Boolean = false): String {
+            val time = if (store.lastUpdated > 0) SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(store.lastUpdated)) else ""
+            return when {
+                refreshing -> "새로 받는 중…"
+                store.lastError != null && time.isNotEmpty() -> if (short) "⚠ $time" else "⚠ 연결 문제 · $time 기준"
+                store.lastError != null -> "⚠ ${store.lastError}"
+                time.isEmpty() -> ""
+                else -> if (short) time else "$time 업데이트"
+            }
+        }
+
+        /** 큰 위젯: 앱 달력처럼 날짜 칸마다 일정 이름 막대. 주마다 높이를 똑같이 나눠 가진다. */
+        private fun buildFull(
+            context: Context, store: ScheduleStore, id: Int, month: LocalDate, grid: List<LocalDate>,
+            today: LocalDate, events: List<Event>, cellDp: Int, refreshing: Boolean,
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_full)
+            views.setTextViewText(R.id.today, "${month.year}년 ${month.monthValue}월")
+            views.setTextViewText(R.id.status, statusText(store, refreshing, short = true))
+            views.setOnClickPendingIntent(R.id.root, openWeb(context))
+            views.setOnClickPendingIntent(R.id.refresh, refreshIntent(context))
+            views.setOnClickPendingIntent(R.id.prev, monthIntent(context, id, -1))
+            views.setOnClickPendingIntent(R.id.next, monthIntent(context, id, +1))
+            views.setOnClickPendingIntent(R.id.today, monthIntent(context, id, 0))
+            views.removeAllViews(R.id.weeks)
+
+            val slots = ((cellDp - 20) / PILL_DP).coerceIn(1, 6) // 칸 하나에 넣을 막대 수
+            grid.chunked(7).forEach { week ->
+                val w = RemoteViews(context.packageName, R.layout.widget_week_full)
+                week.forEach { date -> w.addView(R.id.week, fullDayCell(context, date, month.monthValue, today, events, slots)) }
+                views.addView(R.id.weeks, w)
+            }
+            if (store.lastUpdated == 0L) {
+                views.setViewVisibility(R.id.message, View.VISIBLE)
+                views.setTextViewText(R.id.message, "일정을 받아오는 중이에요…")
+            }
+            return views
+        }
+
+        private fun pillBackground(member: String): Int = when (member) {
+            "dad" -> R.drawable.pill_dad
+            "mom" -> R.drawable.pill_mom
+            "suhyun" -> R.drawable.pill_suhyun
+            else -> R.drawable.pill_family
+        }
+
+        private fun fullDayCell(
+            context: Context, date: LocalDate, month: Int, today: LocalDate, events: List<Event>, slots: Int,
+        ): RemoteViews {
+            val c = RemoteViews(context.packageName, R.layout.widget_day_full)
+            val inMonth = date.monthValue == month
+            val isToday = date == today
+            val holiday = holidayOf(date)
+            c.setTextViewText(R.id.day, date.dayOfMonth.toString())
+            val color = when {
+                isToday -> 0xFFFFFFFF.toInt()
+                date.jsDow() == 0 || holiday != null -> 0xFFD23C3C.toInt()
+                date.jsDow() == 6 -> 0xFF3466C2.toInt()
+                else -> 0xFF24221F.toInt()
+            }
+            c.setTextColor(R.id.day, if (inMonth || isToday) color else (color and 0x00FFFFFF) or 0x66000000)
+            when {
+                isToday -> {
+                    c.setInt(R.id.cell, "setBackgroundResource", R.drawable.cell_today_bg)
+                    c.setInt(R.id.day, "setBackgroundResource", R.drawable.today_bg)
+                }
+                !inMonth -> c.setInt(R.id.cell, "setBackgroundResource", R.drawable.cell_other_bg)
+            }
+            if (!inMonth) return c // 앞뒤 달은 숫자만 (흐리게)
+
+            // 공휴일 이름도 한 칸을 쓴다
+            val labels = ArrayList<Pair<String, Int?>>() // (글자, 사람 색 막대 or null=글자만)
+            if (holiday != null) labels.add(holiday to null)
+            eventsOnDay(events, date).forEach { labels.add(it.title to pillBackground(it.member)) }
+            val shown = if (labels.size > slots) labels.take(slots - 1) else labels
+            shown.forEach { (text, bg) ->
+                val p = RemoteViews(context.packageName, R.layout.widget_pill)
+                p.setTextViewText(R.id.pill, text)
+                if (bg != null) {
+                    p.setInt(R.id.pill, "setBackgroundResource", bg)
+                } else {
+                    p.setInt(R.id.pill, "setBackgroundResource", R.drawable.pill_more)
+                    p.setTextColor(R.id.pill, 0xFFD23C3C.toInt())
+                }
+                c.addView(R.id.pills, p)
+            }
+            if (labels.size > shown.size) {
+                val more = RemoteViews(context.packageName, R.layout.widget_pill)
+                more.setTextViewText(R.id.pill, "+${labels.size - shown.size}")
+                more.setInt(R.id.pill, "setBackgroundResource", R.drawable.pill_more)
+                more.setTextColor(R.id.pill, 0xFF77726B.toInt())
+                c.addView(R.id.pills, more)
+            }
+            return c
         }
 
         private fun showMessage(views: RemoteViews, text: String) {

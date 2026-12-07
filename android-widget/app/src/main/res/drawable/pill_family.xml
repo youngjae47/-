@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 일정 막대: 왼쪽 진한 색 띠 + 옅은 바탕 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#DEF0E7" />
+            <corners android:radius="3dp" />
+        </shape>
+    </item>
+    <item android:gravity="start" android:width="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#2E9E6A" />
+            <corners android:topLeftRadius="3dp" android:bottomLeftRadius="3dp" />
+        </shape>
+    </item>
+</layer-list>
