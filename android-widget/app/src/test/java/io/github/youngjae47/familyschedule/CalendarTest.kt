@@ -42,6 +42,8 @@ class CalendarTest {
         assertEquals("성탄절", holidayOf(LocalDate.parse("2026-12-25")))
         assertEquals("추석", holidayOf(LocalDate.parse("2026-09-25")))
         assertEquals("대체공휴일(설날)", holidayOf(LocalDate.parse("2027-02-09")))
+        assertEquals("노동절", holidayOf(LocalDate.parse("2026-05-01")))
+        assertNull(holidayOf(LocalDate.parse("2026-05-04"))) // 5/1이 금요일이라 대체공휴일 없음
         assertNull(holidayOf(LocalDate.parse("2026-12-24")))
     }
 
