@@ -62,10 +62,13 @@ class ScheduleWidget : AppWidgetProvider() {
         private const val ROW_DP = 26
         private const val CHROME_DP = 56 // 머리줄 + 아래줄 + 여백
         private const val WEEK_DP = 27 // 달력 한 주
-        private const val WEEKDAYS_DP = 37 // 색인 줄 + 요일 머리 + 구분선
-        private const val FULL_CHROME_DP = 98 // 큰 달력: 머리줄 + 색인 줄 + 요일 + 아래 업데이트 시각 + 여백
+        private const val WEEKDAYS_DP = 41 // 색인 줄 + 요일 머리 + 구분선
+        private const val FULL_CHROME_DP = 102 // 큰 달력: 머리줄 + 색인 줄 + 요일 + 아래 업데이트 시각 + 여백
         private const val FULL_MIN_CELL_DP = 44 // 날짜 칸이 이만큼 높으면 앱처럼 일정 이름을 넣는다
         private const val PILL_DP = 15
+        private const val LARGE_MIN_CELL_DP = 80 // 날짜 칸이 이만큼 높으면 막대 · 숫자를 키운다
+        private const val LARGE_PILL_DP = 19
+        private const val LARGE_DAY_DP = 24 // 큰 날짜 숫자 줄
 
         private fun refreshInBackground(context: Context, pending: PendingResult?) {
             val app = context.applicationContext
@@ -204,10 +207,16 @@ class ScheduleWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.today, monthIntent(context, id, 0))
             views.removeAllViews(R.id.weeks)
 
-            val slots = ((cellDp - 20) / PILL_DP).coerceIn(1, 6) // 칸 하나에 넣을 막대 수
+            // 칸이 아주 크면 (휴대폰 화면을 거의 채울 때) 막대 · 날짜 숫자를 키운다
+            val large = cellDp >= LARGE_MIN_CELL_DP
+            val slots = if (large) {
+                ((cellDp - LARGE_DAY_DP) / LARGE_PILL_DP).coerceIn(1, 6)
+            } else {
+                ((cellDp - 20) / PILL_DP).coerceIn(1, 6)
+            } // 칸 하나에 넣을 막대 수
             grid.chunked(7).forEach { week ->
                 val w = RemoteViews(context.packageName, R.layout.widget_week_full)
-                week.forEach { date -> w.addView(R.id.week, fullDayCell(context, date, month.monthValue, today, events, slots)) }
+                week.forEach { date -> w.addView(R.id.week, fullDayCell(context, date, month.monthValue, today, events, slots, large)) }
                 views.addView(R.id.weeks, w)
             }
             if (store.lastUpdated == 0L) {
@@ -226,8 +235,10 @@ class ScheduleWidget : AppWidgetProvider() {
 
         private fun fullDayCell(
             context: Context, date: LocalDate, month: Int, today: LocalDate, events: List<Event>, slots: Int,
+            large: Boolean = false,
         ): RemoteViews {
-            val c = RemoteViews(context.packageName, R.layout.widget_day_full)
+            val c = RemoteViews(context.packageName, if (large) R.layout.widget_day_full_large else R.layout.widget_day_full)
+            val pillLayout = if (large) R.layout.widget_pill_large else R.layout.widget_pill
             val inMonth = date.monthValue == month
             val isToday = date == today
             val holiday = holidayOf(date)
@@ -254,7 +265,7 @@ class ScheduleWidget : AppWidgetProvider() {
             eventsOnDay(events, date).forEach { labels.add(it.title to pillBackground(it.member)) }
             val shown = if (labels.size > slots) labels.take(slots - 1) else labels
             shown.forEach { (text, bg) ->
-                val p = RemoteViews(context.packageName, R.layout.widget_pill)
+                val p = RemoteViews(context.packageName, pillLayout)
                 p.setTextViewText(R.id.pill, text)
                 if (bg != null) {
                     p.setInt(R.id.pill, "setBackgroundResource", bg)
@@ -265,7 +276,7 @@ class ScheduleWidget : AppWidgetProvider() {
                 c.addView(R.id.pills, p)
             }
             if (labels.size > shown.size) {
-                val more = RemoteViews(context.packageName, R.layout.widget_pill)
+                val more = RemoteViews(context.packageName, pillLayout)
                 more.setTextViewText(R.id.pill, "+${labels.size - shown.size}")
                 more.setInt(R.id.pill, "setBackgroundResource", R.drawable.pill_more)
                 more.setTextColor(R.id.pill, 0xFF77726B.toInt())

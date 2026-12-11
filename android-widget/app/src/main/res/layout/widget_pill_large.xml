@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 칸이 클 때 쓰는 큰 일정 막대 (글자 11sp) -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pill"
+    android:layout_width="match_parent"
+    android:layout_height="17dp"
+    android:layout_marginTop="2dp"
+    android:background="@drawable/pill_family"
+    android:ellipsize="none"
+    android:gravity="center_vertical"
+    android:maxLines="1"
+    android:paddingStart="4dp"
+    android:paddingEnd="0dp"
+    android:textColor="@color/text"
+    android:textSize="11sp" />

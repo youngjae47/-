@@ -70,13 +70,13 @@
         android:id="@+id/legend"
         layout="@layout/widget_legend"
         android:layout_width="wrap_content"
-        android:layout_height="16dp"
+        android:layout_height="18dp"
         android:layout_marginStart="30dp"
         android:layout_marginBottom="2dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="18dp"
+        android:layout_height="20dp"
         android:orientation="horizontal">
         <TextView style="@style/WeekdayLabel" android:text="일" android:textColor="@color/sun" />
         <TextView style="@style/WeekdayLabel" android:text="월" />
