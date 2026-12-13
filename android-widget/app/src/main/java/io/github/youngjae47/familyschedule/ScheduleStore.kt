@@ -16,7 +16,7 @@ object Config {
 }
 
 /** 사람이 읽을 수 있는 이유를 담은 불러오기 실패 */
-class FetchException(message: String) : Exception(message)
+class FetchException(message: String, val network: Boolean = false) : Exception(message)
 
 /**
  * 가족 코드와 마지막으로 받은 일정을 휴대폰에 보관하고, Firestore에서 일정을 받아온다.
@@ -28,6 +28,8 @@ class ScheduleStore(context: Context) {
     val familyCode: String? get() = prefs.getString(KEY_CODE, null)
     val lastUpdated: Long get() = prefs.getLong(KEY_UPDATED, 0L)
     val lastError: String? get() = prefs.getString(KEY_ERROR, null)
+    /** 마지막 실패가 인터넷 연결 때문이었는지 (휴대폰이 잠자는 동안 흔함) */
+    val lastErrorWasNetwork: Boolean get() = prefs.getBoolean(KEY_ERROR_NETWORK, false)
 
     /** 위젯마다 보고 있는 달 (이번 달에서 몇 달 떨어졌는지) */
     fun monthOffset(widgetId: Int): Int = prefs.getInt("month_$widgetId", 0)
@@ -49,7 +51,8 @@ class ScheduleStore(context: Context) {
             .putString(KEY_EVENTS, JSONArray(events.map { toJson(it) }).toString())
             .putLong(KEY_UPDATED, System.currentTimeMillis())
             .remove(KEY_ERROR)
-            .apply()
+            .remove(KEY_ERROR_NETWORK)
+            .commit()
     }
 
     /** 저장된 가족 코드로 다시 받아온다. 실패하면 이전 일정은 그대로 두고 오류만 기록한다. */
@@ -59,7 +62,7 @@ class ScheduleStore(context: Context) {
             save(code, fetch(code))
             true
         } catch (e: FetchException) {
-            prefs.edit().putString(KEY_ERROR, e.message).apply()
+            prefs.edit().putString(KEY_ERROR, e.message).putBoolean(KEY_ERROR_NETWORK, e.network).commit()
             false
         }
     }
@@ -99,7 +102,7 @@ class ScheduleStore(context: Context) {
                 }
             )
         } catch (e: IOException) {
-            throw FetchException("인터넷 연결을 확인해 주세요.")
+            throw FetchException("인터넷 연결을 확인해 주세요.", network = true)
         } finally {
             conn.disconnect()
         }
@@ -133,5 +136,6 @@ class ScheduleStore(context: Context) {
         const val KEY_EVENTS = "events"
         const val KEY_UPDATED = "updated_at"
         const val KEY_ERROR = "error"
+        const val KEY_ERROR_NETWORK = "error_network"
     }
 }

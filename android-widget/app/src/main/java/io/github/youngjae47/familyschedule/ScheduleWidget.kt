@@ -69,12 +69,16 @@ class ScheduleWidget : AppWidgetProvider() {
         private const val LARGE_MIN_CELL_DP = 80 // 날짜 칸이 이만큼 높으면 막대 · 숫자를 키운다
         private const val LARGE_PILL_DP = 19
         private const val LARGE_DAY_DP = 24 // 큰 날짜 숫자 줄
+        private const val LARGE_TEXT_DP = 11.0 // 큰 막대 글자 크기
+        private const val FULL_SIDE_PADDING_DP = 16 // 큰 위젯 좌우 여백
+        private const val PILL_SIDE_DP = 6 // 칸 좌우 여백 + 막대 왼쪽 여백
 
         private fun refreshInBackground(context: Context, pending: PendingResult?) {
             val app = context.applicationContext
             Thread {
                 try {
-                    ScheduleStore(app).refresh()
+                    val store = ScheduleStore(app)
+                    if (!store.refresh() && store.lastErrorWasNetwork) RefreshJob.schedule(app)
                     renderAll(app)
                 } finally {
                     pending?.finish()
@@ -127,7 +131,8 @@ class ScheduleWidget : AppWidgetProvider() {
             // 아주 크면 앱 달력과 같은 모양 (날짜 칸마다 일정 이름)
             val fullCellDp = if (heightDp > 0) (heightDp - FULL_CHROME_DP) / (grid.size / 7) else 0
             if (fullCellDp >= FULL_MIN_CELL_DP) {
-                return buildFull(context, store, id, month, grid, today, events, fullCellDp, refreshing)
+                val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+                return buildFull(context, store, id, month, grid, today, events, fullCellDp, widthDp, refreshing)
             }
             val showCalendar = heightDp >= CHROME_DP + calendarDp
             val listDp = heightDp - CHROME_DP - (if (showCalendar) calendarDp else 0)
@@ -195,7 +200,7 @@ class ScheduleWidget : AppWidgetProvider() {
         /** 큰 위젯: 앱 달력처럼 날짜 칸마다 일정 이름 막대. 주마다 높이를 똑같이 나눠 가진다. */
         private fun buildFull(
             context: Context, store: ScheduleStore, id: Int, month: LocalDate, grid: List<LocalDate>,
-            today: LocalDate, events: List<Event>, cellDp: Int, refreshing: Boolean,
+            today: LocalDate, events: List<Event>, cellDp: Int, widthDp: Int, refreshing: Boolean,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_full)
             views.setTextViewText(R.id.today, monthLabel(month))
@@ -216,7 +221,9 @@ class ScheduleWidget : AppWidgetProvider() {
             } // 칸 하나에 넣을 막대 수
             grid.chunked(7).forEach { week ->
                 val w = RemoteViews(context.packageName, R.layout.widget_week_full)
-                week.forEach { date -> w.addView(R.id.week, fullDayCell(context, date, month.monthValue, today, events, slots, large)) }
+                week.forEach { date ->
+                    w.addView(R.id.week, fullDayCell(context, date, month.monthValue, today, events, slots, large, cellDp, widthDp))
+                }
                 views.addView(R.id.weeks, w)
             }
             if (store.lastUpdated == 0L) {
@@ -235,7 +242,7 @@ class ScheduleWidget : AppWidgetProvider() {
 
         private fun fullDayCell(
             context: Context, date: LocalDate, month: Int, today: LocalDate, events: List<Event>, slots: Int,
-            large: Boolean = false,
+            large: Boolean = false, cellDp: Int = 0, widthDp: Int = 0,
         ): RemoteViews {
             val c = RemoteViews(context.packageName, if (large) R.layout.widget_day_full_large else R.layout.widget_day_full)
             val pillLayout = if (large) R.layout.widget_pill_large else R.layout.widget_pill
@@ -263,7 +270,15 @@ class ScheduleWidget : AppWidgetProvider() {
             val labels = ArrayList<Pair<String, Int?>>() // (글자, 사람 색 막대 or null=글자만)
             if (holiday != null) labels.add(holiday to null)
             eventsOnDay(events, date).forEach { labels.add(it.title to pillBackground(it.member)) }
-            val shown = if (labels.size > slots) labels.take(slots - 1) else labels
+            val shown = if (large) {
+                // 큰 칸: 이름이 길면 두 줄로 접히니 실제 높이로 몇 개 넣을지 센다
+                val pillTextDp = (widthDp - FULL_SIDE_PADDING_DP) / 7.0 - PILL_SIDE_DP
+                labels.take(PillFit.count(labels.map { it.first }, cellDp - LARGE_DAY_DP, pillTextDp, LARGE_TEXT_DP))
+            } else if (labels.size > slots) {
+                labels.take(slots - 1)
+            } else {
+                labels
+            }
             shown.forEach { (text, bg) ->
                 val p = RemoteViews(context.packageName, pillLayout)
                 p.setTextViewText(R.id.pill, text)

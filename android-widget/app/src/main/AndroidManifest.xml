@@ -20,6 +20,12 @@
             </intent-filter>
         </activity>
 
+        <!-- 인터넷이 다시 되면 일정을 한 번 더 받는 작업 -->
+        <service
+            android:name=".RefreshJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".ScheduleWidget"
             android:exported="false"
