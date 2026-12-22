@@ -4,8 +4,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZonedDateTime
 
 class CalendarTest {
+    private fun midnightAfter(now: String): String {
+        val t = ZonedDateTime.parse(now)
+        return java.time.Instant.ofEpochMilli(nextMidnightMillis(t)).atZone(t.zone).toLocalDateTime().toString()
+    }
+
+    @Test fun 다음_자정() {
+        assertEquals("2026-12-23T00:00", midnightAfter("2026-12-22T09:55:00+09:00[Asia/Seoul]"))
+        assertEquals("2027-01-01T00:00", midnightAfter("2026-12-31T23:59:59+09:00[Asia/Seoul]"))
+        // 딱 자정이면 그다음 자정 (같은 시각에 되풀이하지 않게)
+        assertEquals("2026-12-24T00:00", midnightAfter("2026-12-23T00:00:00+09:00[Asia/Seoul]"))
+    }
+
     @Test fun 달력_2026년_12월은_5주() {
         val grid = monthGrid(2026, 12)
         assertEquals(35, grid.size)

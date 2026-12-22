@@ -1,5 +1,6 @@
 package io.github.youngjae47.familyschedule
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -12,17 +13,20 @@ import android.view.View
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.util.Date
 import java.util.Locale
 
 /**
  * 홈 화면 위젯: 오늘부터 7일 동안의 가족 일정
  * - 30분마다(안드로이드가 정한 간격) 그리고 ↻를 누르면 새로 받아온다.
+ * - 자정이 지나면 오늘 표시를 다음 날로 옮기고 새로 받아온다.
  * - 위젯을 누르면 가족 달력 웹앱이 열린다. (가족 코드가 없으면 설정 화면)
  */
 class ScheduleWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        scheduleMidnight(context)
         refreshInBackground(context, goAsync())
     }
 
@@ -36,6 +40,12 @@ class ScheduleWidget : AppWidgetProvider() {
         when (intent.action) {
             ACTION_REFRESH -> {
                 renderAll(context, refreshing = true)
+                refreshInBackground(context, goAsync())
+            }
+            // 자정이 지났거나, 휴대폰 시각 · 시간대가 바뀌었을 때
+            ACTION_MIDNIGHT, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                scheduleMidnight(context) // 다음 자정 예약
+                renderAll(context) // 인터넷이 느려도 날짜부터 바로 바꾼다
                 refreshInBackground(context, goAsync())
             }
             ACTION_MONTH -> {
@@ -55,9 +65,16 @@ class ScheduleWidget : AppWidgetProvider() {
         ids.forEach { store.setMonthOffset(it, 0) }
     }
 
+    /** 마지막 위젯을 치우면 자정 예약도 지운다 */
+    override fun onDisabled(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(midnightIntent(context))
+    }
+
     companion object {
         const val ACTION_REFRESH = "io.github.youngjae47.familyschedule.REFRESH"
         const val ACTION_MONTH = "io.github.youngjae47.familyschedule.MONTH"
+        private const val ACTION_MIDNIGHT = "io.github.youngjae47.familyschedule.MIDNIGHT"
+        private const val MIDNIGHT_WINDOW_MS = 10 * 60_000L // 안드로이드 12부터 허용하는 가장 짧은 여유
         private const val EXTRA_DELTA = "delta"
         private const val ROW_DP = 26
         private const val CHROME_DP = 56 // 머리줄 + 아래줄 + 여백
@@ -84,6 +101,18 @@ class ScheduleWidget : AppWidgetProvider() {
                     pending?.finish()
                 }
             }.start()
+        }
+
+        /**
+         * 다음 자정에 위젯을 새로 그리도록 예약한다. (다시 부르면 앞의 예약을 덮어쓴다)
+         * 자는 휴대폰을 깨우지는 않는다. 화면이 꺼져 있었다면 다음에 휴대폰이 깨어날 때 바뀐다.
+         */
+        fun scheduleMidnight(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            if (manager.getAppWidgetIds(ComponentName(context, ScheduleWidget::class.java)).isEmpty()) return
+            context.getSystemService(AlarmManager::class.java)?.setWindow(
+                AlarmManager.RTC, nextMidnightMillis(ZonedDateTime.now()), MIDNIGHT_WINDOW_MS, midnightIntent(context)
+            )
         }
 
         /** 설정 화면 등 앱 안에서 위젯을 새로 그리게 한다 */
@@ -353,6 +382,11 @@ class ScheduleWidget : AppWidgetProvider() {
         private fun refreshIntent(context: Context): PendingIntent {
             val intent = Intent(context, ScheduleWidget::class.java).setAction(ACTION_REFRESH)
             return PendingIntent.getBroadcast(context, 1, intent, FLAGS)
+        }
+
+        private fun midnightIntent(context: Context): PendingIntent {
+            val intent = Intent(context, ScheduleWidget::class.java).setAction(ACTION_MIDNIGHT)
+            return PendingIntent.getBroadcast(context, 4, intent, FLAGS)
         }
 
         private fun monthIntent(context: Context, id: Int, delta: Int): PendingIntent {

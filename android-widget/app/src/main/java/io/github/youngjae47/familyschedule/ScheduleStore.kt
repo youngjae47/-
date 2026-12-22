@@ -59,7 +59,9 @@ class ScheduleStore(context: Context) {
     fun refresh(): Boolean {
         val code = familyCode ?: return false
         return try {
-            save(code, fetch(code))
+            val events = fetch(code)
+            // 받는 사이에 다른 가족 코드로 연결했다면 옛 일정으로 덮어쓰지 않는다
+            if (familyCode == code) save(code, events)
             true
         } catch (e: FetchException) {
             prefs.edit().putString(KEY_ERROR, e.message).putBoolean(KEY_ERROR_NETWORK, e.network).commit()

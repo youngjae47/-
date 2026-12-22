@@ -12,6 +12,7 @@ import android.widget.TextView
 
 /**
  * 설정 화면: 가족 초대 링크를 한 번 붙여넣으면 위젯이 그 가족 달력의 일정을 보여준다.
+ * 연결된 뒤에는 앱을 열 때마다 일정을 새로 받아 위젯을 다시 그린다.
  */
 class MainActivity : Activity() {
 
@@ -36,6 +37,26 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.openWeb).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Config.WEB_URL)))
         }
+    }
+
+    /** 앱을 열면 일정을 새로 받아 위젯까지 바꾼다 */
+    override fun onStart() {
+        super.onStart()
+        val store = ScheduleStore(this)
+        if (store.familyCode == null || !save.isEnabled) return // 아직 연결 전이거나 연결하는 중
+        val app = applicationContext
+        ScheduleWidget.scheduleMidnight(app)
+        val message = "일정을 새로 받는 중…"
+        status.text = message
+        Thread {
+            val ok = store.refresh()
+            ScheduleWidget.renderAll(app)
+            val result = if (ok) "✅ 일정을 새로 받았어요. 위젯도 바뀌었어요." else "⚠ ${store.lastError}"
+            runOnUiThread {
+                // 그사이 ‘연결하기’를 눌렀다면 그 안내를 지우지 않는다
+                if (status.text.toString() == message) status.text = result
+            }
+        }.start()
     }
 
     private var checkedClipboard = false

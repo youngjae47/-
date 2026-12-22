@@ -1,6 +1,7 @@
 package io.github.youngjae47.familyschedule
 
 import java.time.LocalDate
+import java.time.ZonedDateTime
 
 // 월 달력 계산 · 공휴일 (안드로이드와 상관없는 순수 로직)
 
@@ -55,6 +56,10 @@ val HOLIDAYS: Map<String, String> = mapOf(
 )
 
 fun holidayOf(date: LocalDate): String? = HOLIDAYS[date.toString()]
+
+/** now 다음에 오는 자정 (1970년부터 센 밀리초) */
+fun nextMidnightMillis(now: ZonedDateTime): Long =
+    now.toLocalDate().plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli()
 
 /** 일요일부터 시작하는 달력 칸들 (앞뒤 달 날짜 포함, 필요한 주 수만큼: 4~6주) */
 fun monthGrid(year: Int, month: Int): List<LocalDate> {
