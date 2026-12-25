@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
 
 /**
  * 인터넷이 안 돼서 새로 받지 못했을 때, 인터넷이 다시 되면 한 번 더 받는다.
@@ -39,7 +40,12 @@ class RefreshJob : JobService() {
                 // 연달아 실패하면 10분 쉬고 다시 (배터리를 아끼려고)
                 .setMinimumLatency(if (retry) 10 * 60_000L else 0L)
                 .build()
-            context.getSystemService(JobScheduler::class.java)?.schedule(job)
+            try {
+                context.getSystemService(JobScheduler::class.java)?.schedule(job)
+            } catch (e: RuntimeException) {
+                // 예약하지 못해도 앱이 죽으면 안 된다 (위젯이 멈추고 버튼도 안 눌린다). 30분 뒤 새로 받기를 기다린다.
+                Log.w("FamilyWidget", "다시 받기를 예약하지 못했어요", e)
+            }
         }
     }
 }

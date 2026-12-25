@@ -95,8 +95,9 @@ class ScheduleWidget : AppWidgetProvider() {
             Thread {
                 try {
                     val store = ScheduleStore(app)
-                    if (!store.refresh() && store.lastErrorWasNetwork) RefreshJob.schedule(app)
-                    renderAll(app)
+                    val again = !store.refresh() && store.lastErrorWasNetwork
+                    renderAll(app) // 날짜 · 버튼 · ⚠ 표시부터 바꾸고, 다시 받기는 그다음에 예약한다
+                    if (again) RefreshJob.schedule(app)
                 } finally {
                     pending?.finish()
                 }
